@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.4
 
 - Fix delaying your turn (Shift+Space) when the next speaker had asked to speak urgently: you now go first in line behind them, instead of to wherever they had been waiting.
 
