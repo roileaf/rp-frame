@@ -89,10 +89,10 @@ export function transition(previous, command, actor, { isPlayer = () => true, co
       if (command.type === 'delay' && !next) return previous;
       if (command.type !== 'delay' && state.participants.length === 1) { clear(); break; }
       if (speaker) {
+        // Delaying hands the turn to the next speaker and puts the delayer first in line behind them.
+        // Swapping places put the delayer wherever an urgent next speaker had been waiting, often far back.
         if (command.type === 'delay') {
-          const index = state.participants.indexOf(speaker);
-          const nextIndex = state.participants.indexOf(next);
-          [state.participants[index], state.participants[nextIndex]] = [next, speaker];
+          state.participants = [next, speaker, ...state.participants.filter(userId => userId !== next && userId !== speaker)];
         } else state.participants = [...state.participants.filter(userId => userId !== speaker), speaker];
       }
       state.speaker = next ?? null;
