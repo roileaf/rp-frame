@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.5
+
+- Fix a console error ("Cannot read properties of null (reading 'refCount')") when the speaking player's token was redrawn or deleted. The speaker ring now comes back on a redrawn token.
+
 ## 1.0.4
 
 - Fix delaying your turn (Shift+Space) when the next speaker had asked to speak urgently: you now go first in line behind them, instead of to wherever they had been waiting.
