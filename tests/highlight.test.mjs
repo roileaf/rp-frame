@@ -82,3 +82,20 @@ test('reset forgets rings of a torn-down canvas without touching its tokens', ()
   hl.sync(active('a'));
   assert.equal(fresh[0].children.length, 1);
 });
+
+test('rings destroyed by the canvas are not destroyed twice and get recreated', () => {
+  const tokens = [token('t1', 'amiri')];
+  let created = 0;
+  const hl = new SpeakerHighlight({ tokens: () => tokens, users: () => users, enabled: () => true,
+    createRing: () => { created++; return { destroy() { if (this.destroyed) throw new TypeError('double destroy'); this.destroyed = true; } }; },
+    drawRing: ring => { if (ring.destroyed) throw new TypeError('draw on destroyed'); } });
+  hl.sync(active('a'));
+  [...hl.rings.values()][0].destroyed = true; // token redrawn: PIXI destroyed its children
+  hl.redraw(tokens[0]);
+  hl.sync(active('a'));
+  assert.equal(created, 2);
+  [...hl.rings.values()][0].destroyed = true;
+  tokens[0].destroyed = true;
+  assert.doesNotThrow(() => hl.sync({ active: false }));
+  assert.equal(hl.rings.size, 0);
+});

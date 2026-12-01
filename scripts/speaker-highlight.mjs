@@ -31,9 +31,13 @@ export class SpeakerHighlight {
     const targets = this.host.enabled() ? this.targets(input) : [];
     const keep = new Set(targets);
     for (const [token, ring] of this.rings) {
-      if (keep.has(token)) continue;
-      if (this.host.detachRing) this.host.detachRing(token, ring);
-      else { token.removeChild?.(ring); ring.destroy?.(); }
+      const stale = ring.destroyed || token.destroyed;
+      if (keep.has(token) && !stale) continue;
+      // PIXI destroys a token's children when the token is redrawn or deleted; never destroy twice.
+      if (!stale) {
+        if (this.host.detachRing) this.host.detachRing(token, ring);
+        else { token.removeChild?.(ring); ring.destroy?.(); }
+      }
       this.rings.delete(token);
     }
     for (const token of targets) {
@@ -50,12 +54,12 @@ export class SpeakerHighlight {
 
   redraw(token) {
     const ring = this.rings.get(token);
-    if (ring) this.host.drawRing(ring, token);
+    if (ring && !ring.destroyed) this.host.drawRing(ring, token);
   }
 
   /** Redraw every tracked ring, e.g. after an appearance change. */
   redrawAll() {
-    for (const [token, ring] of this.rings) this.host.drawRing(ring, token);
+    for (const [token, ring] of this.rings) if (!ring.destroyed) this.host.drawRing(ring, token);
   }
 }
 
