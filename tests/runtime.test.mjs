@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
@@ -507,7 +508,8 @@ test('GM hears a sound when a player asks to start a scene, not when joining a l
     await runtime.command('join', 'a');
     await new Promise(resolve => setTimeout(resolve));
     assert.equal(sounds.length, 1);
-    assert.equal(sounds[0].src, 'sounds/notify.wav');
+    assert.equal(sounds[0].src, 'modules/rp-frame/assets/scene-request.ogg');
+    assert.ok(existsSync(new URL('../assets/scene-request.ogg', import.meta.url)), 'default sound ships with the module');
     assert.equal(sounds[0].push, false, 'only this GM hears it');
     await runtime.command('start');
     await runtime.command('join', 'b');
