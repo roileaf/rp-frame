@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.1
 
 - The scene request sound is now RP Frame's own bell, much louder than Foundry's notification sound it replaces. GMs who picked their own sound keep it.
 
