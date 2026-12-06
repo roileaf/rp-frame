@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
 - GMs hear a sound when a player asks to start an RP scene (joins the queue while no scene is running). Pick another sound, or clear it to turn the alert off, in **RP Frame: scene request sound (GM)**.
 
