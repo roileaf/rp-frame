@@ -21,6 +21,7 @@ Enable **RP Frame** and **socketlib** in Manage Modules. StoryFrame is optional.
 - When the GM socket is unavailable, the same banner keeps its portrait and queue and reads **Waiting for GM**. No waiting banner remains after the scene ends.
 - Drag the banner to move it; drag its corner to resize. Layout and visibility are per client. Queue badges appear beside player names and on cameras.
 - Scenes persist through GM refresh. Offline participants are retained so a refresh does not reorder the queue. Commands wait for a ready GM socket; slow heartbeat replies have a five-second deadline.
+- When a player asks to start a scene, the GM hears a sound (Foundry's notification chime by default). Each GM can pick another sound, or clear it to turn the alert off, in **RP Frame: scene request sound (GM)**. Joining a scene that is already running is quiet, and a GM refresh doesn't replay it.
 - Every 10 minutes of a scene, a chat message for everyone marks the time: **RP scene: 10 minutes**, **20 minutes**, and so on. The clock starts when the GM starts the scene. Change the interval or set 0 to turn it off in **RP Frame: scene time marks in chat**. Only the GM's game posts, and a GM refresh doesn't repeat earlier marks.
 - Combat automatically ends RP scenes by default. Disable this in RP Frame settings if desired.
 

@@ -15,6 +15,7 @@ import { voiceSettingsApp, refreshVoiceSettings, refreshVoiceMeter } from './scr
 import { PushToTalk, PTT_MOUSE } from './scripts/voice-ptt.mjs';
 import { POLL_RULES } from './scripts/poll-state.mjs';
 import { TimeMarks, formatMinutes } from './scripts/time-marks.mjs';
+import { SceneRequests } from './scripts/scene-requests.mjs';
 import { pollApp } from './scripts/poll-app.mjs';
 
 export const MODULE_ID = 'rp-frame';
@@ -22,6 +23,7 @@ let socket, controller, polls, connection, view, spotlight, highlight, pollTimer
 const seenPolls = new Set();
 const roster = new VoiceRoster();
 const timeMarks = new TimeMarks();
+const sceneRequests = new SceneRequests();
 const session = Date.now() + Math.random();
 let initialized = false;
 const isAuthority = () => game.user?.isGM && game.users.activeGM?.id === game.user.id;
@@ -133,8 +135,20 @@ function refresh() {
 
 function changed(state) {
   refresh();
+  alertSceneRequest(state);
   if (isAuthority()) void spotlight?.sync(state);
   Hooks.callAll('rpFrameStateChanged', structuredClone(state));
+}
+
+/** On GM screens, play a sound when a player asks to start an RP scene. */
+function alertSceneRequest(state) {
+  if (!game.user?.isGM) return;
+  const src = String(setting('requestSound') ?? '').trim();
+  if (!sceneRequests.check(state).length || !src) return;
+  // A missing or broken sound file must never stop the scene from updating.
+  Promise.resolve()
+    .then(() => foundry.audio.AudioHelper.play({ src, channel: 'interface', volume: 1, autoplay: true, loop: false }, false))
+    .catch(error => console.warn('RP Frame | scene request sound failed', error));
 }
 
 export function registerSettings() {
@@ -148,6 +162,7 @@ export function registerSettings() {
   register('linkSpotlight', { name: 'RP Frame: follow StoryFrame spotlight', hint: 'When optional StoryFrame is enabled, highlight existing speakers matching each player character. Restore the previous spotlight when the RP scene ends.', scope: 'world', config: true, type: Boolean, default: true, onChange: () => { if (controller) void spotlight?.sync(controller.state); } });
   register('poll', { scope: 'world', config: false, type: Object, default: {} });
   register('timeMarks', { name: 'RP Frame: scene time marks in chat', hint: 'Post a chat message for everyone every this many minutes of an RP scene (10 minutes, 20 minutes, …). 0 turns it off.', scope: 'world', config: true, type: Number, range: { min: 0, max: 60, step: 5 }, default: 10 });
+  register('requestSound', { name: 'RP Frame: scene request sound (GM)', hint: 'Played on your screen when you are a GM and a player asks to start an RP scene. Clear it to turn the sound off.', scope: 'client', config: true, type: String, filePicker: 'audio', default: 'sounds/notify.wav' });
   register('stopForCombat', { name: 'RP Frame: end scene when combat starts', scope: 'world', config: true, type: Boolean, default: true });
   register('voiceGlow', { name: 'RP Frame: voice glow', hint: 'Players\' character tokens and camera tiles glow while they talk. Each player\'s browser measures their own mic level; no audio is sent or recorded.', scope: 'world', config: false, type: Boolean, default: false, onChange: () => { updateVoice(); renderVoice(); refreshVoiceSettings(); } });
   register('voiceOptOut', { name: 'RP Frame: don\'t use my mic for voice glow', scope: 'client', config: false, type: Boolean, default: false, onChange: () => { updateVoice(); refreshVoiceSettings(); } });

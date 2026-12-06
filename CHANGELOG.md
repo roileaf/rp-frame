@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- GMs hear a sound when a player asks to start an RP scene (joins the queue while no scene is running). Pick another sound, or clear it to turn the alert off, in **RP Frame: scene request sound (GM)**.
+
 ## 1.0.5
 
 - Fix a console error ("Cannot read properties of null (reading 'refCount')") when the speaking player's token was redrawn or deleted. The speaker ring now comes back on a redrawn token.

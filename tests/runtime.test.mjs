@@ -16,7 +16,8 @@ globalThis.document = { body:null, documentElement:{ style:{ setProperty:(name,v
 let getUserMedia = async () => { throw { name:'NotFoundError' }; };
 Object.defineProperty(globalThis,'navigator',{value:{mediaDevices:{getUserMedia:constraints=>getUserMedia(constraints)}},configurable:true,writable:true});
 const rendered = [];
-globalThis.foundry = { applications:{ api:{ ApplicationV2:class { render(options){ rendered.push(this.constructor.name, options); } } } } };
+const sounds = [];
+globalThis.foundry = { audio:{ AudioHelper:{ play:async(data,push)=>{ sounds.push({ ...data, push }); } } }, applications:{ api:{ ApplicationV2:class { render(options){ rendered.push(this.constructor.name, options); } } } } };
 globalThis.game = {
   ready:false, user:users.get('gm'), users, combats:[],scenes:{current:{id:'scene'}},
   modules:new Map([['storyframe',{active:true}],['rp-frame',{}]]),storyframe:{},
@@ -494,6 +495,31 @@ test('authoritative GM posts a public chat message at each 10-minute mark of a s
     Date.now = realNow;
     values.delete('timeMarks');
     delete globalThis.ChatMessage;
+    await runtime.command('end');
+  }
+});
+
+test('GM hears a sound when a player asks to start a scene, not when joining a live one', async () => {
+  try {
+    await runtime.command('end');
+    await Promise.resolve();
+    sounds.length = 0;
+    await runtime.command('join', 'a');
+    await new Promise(resolve => setTimeout(resolve));
+    assert.equal(sounds.length, 1);
+    assert.equal(sounds[0].src, 'sounds/notify.wav');
+    assert.equal(sounds[0].push, false, 'only this GM hears it');
+    await runtime.command('start');
+    await runtime.command('join', 'b');
+    await new Promise(resolve => setTimeout(resolve));
+    assert.equal(sounds.length, 1, 'joining an active scene is quiet');
+    await runtime.command('end');
+    values.set('requestSound', '');
+    await runtime.command('join', 'a');
+    await new Promise(resolve => setTimeout(resolve));
+    assert.equal(sounds.length, 1, 'a blank sound turns the alert off');
+  } finally {
+    values.delete('requestSound');
     await runtime.command('end');
   }
 });
