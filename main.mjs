@@ -93,9 +93,33 @@ function postTimeMark() {
   void globalThis.ChatMessage?.create({ speaker: { alias: 'RP Frame' }, content })?.catch?.(report);
 }
 
+let overtimePreviewUntil = 0;
+
+/** Show the overtime border for a few seconds so a GM can see what it looks like; the 1-second poll turns it off. */
+function previewOvertime() {
+  overtimePreviewUntil = Date.now() + 5000;
+  updateOvertime();
+}
+
+/** Settings window: a Preview button beside the scene time limit (GMs only). */
+function addOvertimePreview(_app, html) {
+  if (!game.user?.isGM) return;
+  const root = html?.querySelector ? html : html?.[0];
+  const fields = root?.querySelector?.(`[name="${MODULE_ID}.sceneLimit"]`)?.closest?.('.form-group')?.querySelector?.('.form-fields');
+  if (!fields) return;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.classList?.add?.('rp-frame-overtime-preview');
+  button.innerHTML = '<i class="fa-solid fa-eye"></i> Preview';
+  button.dataset.tooltip = 'Show the red border for 5 seconds';
+  button.addEventListener('click', event => { event.preventDefault(); previewOvertime(); });
+  fields.append(button);
+}
+
 /** GM screens only: pulse the screen border red while the scene runs past the GM's time limit. */
 function updateOvertime() {
-  const on = Boolean(game.user?.isGM && controller && overtime(controller.state, Date.now(), Number(setting('sceneLimit')) * 60000));
+  const late = controller && overtime(controller.state, Date.now(), Number(setting('sceneLimit')) * 60000);
+  const on = Boolean(game.user?.isGM && (late || Date.now() < overtimePreviewUntil));
   globalThis.document?.documentElement?.classList?.toggle('rp-frame-overtime', on);
 }
 
@@ -415,6 +439,7 @@ Hooks.once('ready', initialize);
 Hooks.on('getSceneControlButtons', tokenControls);
 for (const hook of ['renderPlayers', 'renderCameraViews', 'renderCameraPopout', 'canvasReady']) Hooks.on(hook, refresh);
 Hooks.on('updateUser', refresh);
+Hooks.on('renderSettingsConfig', addOvertimePreview);
 Hooks.on('canvasTearDown', () => { highlight?.reset(); voiceGlow?.reset(); });
 Hooks.on('refreshToken', token => { highlight?.redraw(token); voiceGlow?.redraw(token); });
 Hooks.on('createToken', () => refresh());

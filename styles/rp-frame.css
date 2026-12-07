@@ -202,3 +202,6 @@ html.rp-frame-overtime body::after {
 @media (prefers-reduced-motion: reduce) {
   html.rp-frame-overtime body::after { animation: none; opacity: 0.8; }
 }
+
+/* Settings window: Preview button beside the scene time limit slider. */
+.rp-frame-overtime-preview { flex: 0 0 auto; width: auto; white-space: nowrap; }

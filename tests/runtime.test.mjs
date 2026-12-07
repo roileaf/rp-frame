@@ -565,3 +565,39 @@ test('GM screen border pulses red once the scene passes the time limit, and stop
     await runtime.command('end');
   }
 });
+
+test('settings window gets a Preview button beside the time limit that pulses the border for 5 seconds', async () => {
+  const root = new Set(), appended = [];
+  const realNow = Date.now, realCreate = document.createElement;
+  let now = 1_000_000;
+  Date.now = () => now;
+  document.documentElement.classList = { toggle: (name, force) => force ? root.add(name) : root.delete(name) };
+  document.createElement = tag => ({ tag, dataset: {}, classList: { add() {} }, setAttribute() {}, addEventListener(type, fn) { this[`on${type}`] = fn; } });
+  const fields = { append: element => appended.push(element) };
+  const group = { querySelector: selector => selector === '.form-fields' ? fields : null };
+  const html = { querySelector: selector => selector === '[name="rp-frame.sceneLimit"]' ? { closest: () => group } : null };
+  try {
+    await runtime.command('end');
+    fire('renderSettingsConfig', {}, html);
+    assert.equal(appended.length, 1);
+    const [button] = appended;
+    assert.equal(button.tag, 'button');
+    assert.equal(button.type, 'button', 'does not submit the settings form');
+    assert.match(button.innerHTML, /Preview/);
+    button.onclick({ preventDefault() {} });
+    assert.equal(root.has('rp-frame-overtime'), true, 'shows even with no scene and the limit off');
+    now += 4000; timer();
+    assert.equal(root.has('rp-frame-overtime'), true);
+    now += 1500; timer();
+    assert.equal(root.has('rp-frame-overtime'), false, 'gone after 5 seconds');
+    game.user = users.get('a');
+    appended.length = 0;
+    fire('renderSettingsConfig', {}, html);
+    assert.equal(appended.length, 0, 'players get no button');
+  } finally {
+    game.user = users.get('gm');
+    Date.now = realNow;
+    document.createElement = realCreate;
+    delete document.documentElement.classList;
+  }
+});
