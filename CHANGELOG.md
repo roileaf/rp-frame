@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.1
 
 - **Preview** button next to **RP Frame: scene time limit (GM warning)** in Configure Settings: shows the red border for 5 seconds so the GM can see what it looks like.
 
