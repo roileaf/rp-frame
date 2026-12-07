@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Scene time limit for GMs: set **RP Frame: scene time limit (GM warning)** to a number of minutes, and once an RP scene runs that long the screen border pulses red on GM screens until the scene ends. Players don't see it. Off (0) by default.
+
 ## 1.1.1
 
 - The scene request sound is now RP Frame's own bell, much louder than Foundry's notification sound it replaces. GMs who picked their own sound keep it.

@@ -525,3 +525,43 @@ test('GM hears a sound when a player asks to start a scene, not when joining a l
     await runtime.command('end');
   }
 });
+
+test('GM screen border pulses red once the scene passes the time limit, and stops when it ends', async () => {
+  const root = new Set();
+  const realNow = Date.now;
+  document.documentElement.classList = { toggle: (name, force) => force ? root.add(name) : root.delete(name) };
+  try {
+    await runtime.command('end');
+    values.set('sceneLimit', 30);
+    await runtime.command('join', 'a');
+    await runtime.command('start');
+    const startedAt = game.storyframe.rpFrame.getState().startedAt;
+    Date.now = () => startedAt + 29 * 60000;
+    timer();
+    assert.equal(root.has('rp-frame-overtime'), false);
+    Date.now = () => startedAt + 30 * 60000;
+    timer();
+    assert.equal(root.has('rp-frame-overtime'), true);
+    values.set('sceneLimit', 0);
+    timer();
+    assert.equal(root.has('rp-frame-overtime'), false, '0 turns it off');
+    values.set('sceneLimit', 30);
+    timer();
+    assert.equal(root.has('rp-frame-overtime'), true);
+    await runtime.command('end');
+    assert.equal(root.has('rp-frame-overtime'), false, 'ending the scene stops the pulse at once');
+    values.set('sceneLimit', 30);
+    await runtime.command('join', 'a');
+    await runtime.command('start');
+    game.user = users.get('a');
+    Date.now = () => game.storyframe.rpFrame.getState().startedAt + 60 * 60000;
+    timer();
+    assert.equal(root.has('rp-frame-overtime'), false, 'players never see it');
+  } finally {
+    game.user = users.get('gm');
+    delete document.documentElement.classList;
+    Date.now = realNow;
+    values.delete('sceneLimit');
+    await runtime.command('end');
+  }
+});

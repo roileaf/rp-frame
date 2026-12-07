@@ -21,6 +21,11 @@ export class TimeMarks {
   }
 }
 
+/** True once an active scene has run for the limit or longer. A limit of 0 is off. */
+export function overtime(state, now, limitMs) {
+  return Boolean(state?.active && Number.isFinite(state.startedAt) && limitMs > 0 && now - state.startedAt >= limitMs);
+}
+
 /** 10 minutes, 1 hour, 1 hour 20 minutes. */
 export function formatMinutes(total) {
   const hours = Math.floor(total / 60), minutes = total % 60;

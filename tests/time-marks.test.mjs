@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { TimeMarks, formatMinutes } from '../scripts/time-marks.mjs';
+import { TimeMarks, formatMinutes, overtime } from '../scripts/time-marks.mjs';
 import { emptyScene, readScene, transition } from '../scripts/scene-state.mjs';
 
 const MIN = 60000, every = 10 * MIN;
@@ -58,4 +58,15 @@ test('the scene clock starts when the GM starts the scene and clears when it end
   assert.equal(readScene(JSON.parse(JSON.stringify(state))).startedAt, 100);
   state = transition(state, { type: 'end' }, gm, { now: 300 });
   assert.equal(state.startedAt, null);
+});
+
+test('overtime once an active scene reaches the limit; off, no clock or no scene never is', () => {
+  const scene = startedAt => ({ active: true, startedAt });
+  assert.equal(overtime(scene(0), 29 * MIN, 30 * MIN), false);
+  assert.equal(overtime(scene(0), 30 * MIN, 30 * MIN), true);
+  assert.equal(overtime(scene(0), 90 * MIN, 30 * MIN), true);
+  assert.equal(overtime(scene(0), 90 * MIN, 0), false, '0 turns it off');
+  assert.equal(overtime(scene(null), 90 * MIN, 30 * MIN), false);
+  assert.equal(overtime({ active: false, startedAt: 0 }, 90 * MIN, 30 * MIN), false);
+  assert.equal(overtime(null, 90 * MIN, 30 * MIN), false);
 });

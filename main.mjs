@@ -14,7 +14,7 @@ import { VoiceGlow, createPixiGlow, drawPixiGlow, fadeGlow, applyVoiceCameras, v
 import { voiceSettingsApp, refreshVoiceSettings, refreshVoiceMeter } from './scripts/voice-settings-app.mjs';
 import { PushToTalk, PTT_MOUSE } from './scripts/voice-ptt.mjs';
 import { POLL_RULES } from './scripts/poll-state.mjs';
-import { TimeMarks, formatMinutes } from './scripts/time-marks.mjs';
+import { TimeMarks, formatMinutes, overtime } from './scripts/time-marks.mjs';
 import { SceneRequests } from './scripts/scene-requests.mjs';
 import { pollApp } from './scripts/poll-app.mjs';
 
@@ -93,6 +93,12 @@ function postTimeMark() {
   void globalThis.ChatMessage?.create({ speaker: { alias: 'RP Frame' }, content })?.catch?.(report);
 }
 
+/** GM screens only: pulse the screen border red while the scene runs past the GM's time limit. */
+function updateOvertime() {
+  const on = Boolean(game.user?.isGM && controller && overtime(controller.state, Date.now(), Number(setting('sceneLimit')) * 60000));
+  globalThis.document?.documentElement?.classList?.toggle('rp-frame-overtime', on);
+}
+
 export function openPoll() {
   const App = pollApp();
   if (!App) return;
@@ -135,6 +141,7 @@ function refresh() {
 
 function changed(state) {
   refresh();
+  updateOvertime();
   alertSceneRequest(state);
   if (isAuthority()) void spotlight?.sync(state);
   Hooks.callAll('rpFrameStateChanged', structuredClone(state));
@@ -163,6 +170,7 @@ export function registerSettings() {
   register('poll', { scope: 'world', config: false, type: Object, default: {} });
   register('timeMarks', { name: 'RP Frame: scene time marks in chat', hint: 'Post a chat message for everyone every this many minutes of an RP scene (10 minutes, 20 minutes, …). 0 turns it off.', scope: 'world', config: true, type: Number, range: { min: 0, max: 60, step: 5 }, default: 10 });
   register('requestSound', { name: 'RP Frame: scene request sound (GM)', hint: 'Played on your screen when you are a GM and a player asks to start an RP scene. Clear it to turn the sound off.', scope: 'client', config: true, type: String, filePicker: 'audio', default: 'modules/rp-frame/assets/scene-request.ogg' });
+  register('sceneLimit', { name: 'RP Frame: scene time limit (GM warning)', hint: 'Once an RP scene runs this many minutes, the screen border pulses red on GM screens until the scene ends. Players do not see it. 0 turns it off.', scope: 'world', config: true, type: Number, range: { min: 0, max: 180, step: 5 }, default: 0, onChange: () => updateOvertime() });
   register('stopForCombat', { name: 'RP Frame: end scene when combat starts', scope: 'world', config: true, type: Boolean, default: true });
   register('voiceGlow', { name: 'RP Frame: voice glow', hint: 'Players\' character tokens and camera tiles glow while they talk. Each player\'s browser measures their own mic level; no audio is sent or recorded.', scope: 'world', config: false, type: Boolean, default: false, onChange: () => { updateVoice(); renderVoice(); refreshVoiceSettings(); } });
   register('voiceOptOut', { name: 'RP Frame: don\'t use my mic for voice glow', scope: 'client', config: false, type: Boolean, default: false, onChange: () => { updateVoice(); refreshVoiceSettings(); } });
@@ -348,6 +356,7 @@ export async function initialize() {
   };
   if (game.modules.get('storyframe')?.active && game.storyframe) game.storyframe.rpFrame = api;
   const poll = () => {
+    updateOvertime();
     if (roster.prune(Date.now())) renderVoice();
     if (!isAuthority()) {
       controller.authority = polls.authority = false;

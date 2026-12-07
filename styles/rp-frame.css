@@ -181,3 +181,24 @@
 .rp-frame-poll .rp-frame-primary { background: #153925; border: 1px solid #51cf66; border-radius: 6px; color: #e8ffe9; font-weight: 600; box-shadow: none; }
 .rp-frame-poll .rp-frame-primary:hover, .rp-frame-poll .rp-frame-primary:focus-visible { background: #1d4a31; border-color: #69db7c; color: #fff; box-shadow: 0 0 8px rgb(81 207 102 / 35%); }
 .rp-frame-poll-empty { text-align: center; font-size: 13px; opacity: .65; padding: 8px 0; }
+
+/* GM only: the scene has run past the GM's time limit. Click-through, above the canvas and UI. */
+html.rp-frame-overtime body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  pointer-events: none;
+  border: 4px solid rgba(255, 59, 48, 0.9);
+  box-shadow: inset 0 0 40px 10px rgba(255, 59, 48, 0.55);
+  animation: rp-frame-overtime-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes rp-frame-overtime-pulse {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.rp-frame-overtime body::after { animation: none; opacity: 0.8; }
+}
