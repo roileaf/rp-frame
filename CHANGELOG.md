@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
 - Scene time limit for GMs: set **RP Frame: scene time limit (GM warning)** to a number of minutes, and once an RP scene runs that long the screen border pulses red on GM screens until the scene ends. Players don't see it. Off (0) by default.
 
