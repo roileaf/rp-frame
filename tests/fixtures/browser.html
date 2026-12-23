@@ -72,17 +72,11 @@ window.game = {
   },
   storyframe:{stateManager:{getState:readStory,async setActiveSpeaker(speaker){const state=readStory();state.activeSpeaker=speaker;localStorage.setItem(key('story'),JSON.stringify(state));showStory();}}}
 };
-const handlers = new Map();
 const channel = new BroadcastChannel(`rp-frame-test:${room}`);
-const dispatch = message => {if(message.targets === 'gms' && !game.user.isGM)return;if(Array.isArray(message.targets) && !message.targets.includes(id))return;Promise.resolve(handlers.get(message.handler)?.call({socketdata:{userId:message.sender}},...message.args)).catch(console.error);};
-const send = (handler,targets,args) => {const message={handler,targets,args,sender:id};channel.postMessage(message);return Promise.resolve();};
-channel.onmessage = event => dispatch(event.data);
-window.socketlib = {registerModule(module){if(module!=='rp-frame')throw Error('Unexpected socket namespace');return {
-  register(name,callback){handlers.set(name,callback);},
-  executeForAllGMs(handler,...args){return send(handler,'gms',args);},
-  executeForOthers(handler,...args){return send(handler,'others',args);},
-  executeForUsers(handler,targets,...args){return send(handler,targets,args);}
-};}};
+game.socket = {
+  on(name,listener){if(name!=='module.rp-frame')throw Error('Unexpected socket namespace');channel.onmessage=event=>listener(event.data.message,event.data.sender);},
+  emit(_name,message){channel.postMessage({message,sender:id});}
+};
 window.ui = {
   notifications:{warn:message=>{document.querySelector('#notice').textContent=message;},error:message=>{document.querySelector('#notice').textContent=message;console.error(message);}},
   controls:{async render(){const controls={tokens:{tools:{}}};Hooks.callAll('getSceneControlButtons',controls);const nav=document.querySelector('#tools');nav.replaceChildren();for(const tool of Object.values(controls.tokens.tools)){if(!tool.visible)continue;const button=document.createElement('button');button.className='rp-frame-button';button.textContent=tool.title;button.addEventListener('click',event=>{tool.onChange?.(event,true);tool.onClick?.(true);});nav.append(button);}}}
@@ -100,7 +94,6 @@ addEventListener('storage',showStory);
 showStory();
 await import('../../main.mjs');
 Hooks.callAll('init');
-Hooks.callAll('socketlib.ready');
 if(id==='gm' && params.get('delay')) await new Promise(resolve=>setTimeout(resolve,Number(params.get('delay'))));
 game.ready=true;
 Hooks.callAll('ready');

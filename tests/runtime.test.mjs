@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 
-const hooks = new Map(), onHooks = new Map(), settings = new Map(), values = new Map(), menus = new Map(), handlers = new Map(), outbound = [];
+const hooks = new Map(), onHooks = new Map(), settings = new Map(), values = new Map(), menus = new Map(), outbound = [];
 let saved = {}, authority = 'gm', timer;
 const users = new Map([['gm',{id:'gm',isGM:true}],['other',{id:'other',isGM:true}],['a',{id:'a',isGM:false}],['b',{id:'b',isGM:false}],['player',{id:'player',isGM:false}]]);
 Object.defineProperty(users,'activeGM',{get:()=>users.get(authority)});
@@ -27,9 +27,11 @@ globalThis.game = {
     set:async(_module,key,value)=>{if(key==='scene')saved=structuredClone(value);else values.set(key,value);}}
 };
 globalThis.ui = {controls:{render:async()=>{}},notifications:{warn:()=>{},error:error=>{throw Error(error);}}};
-globalThis.socketlib = { registerModule:module=>{assert.equal(module,'rp-frame');return {
-  register:(name,fn)=>handlers.set(name,fn),executeForOthers:(...args)=>outbound.push(args),executeForAllGMs:(...args)=>outbound.push(args),executeForUsers:(...args)=>outbound.push(args)
-};}};
+let deliver;
+game.socket = {
+  on:(channel,listener)=>{assert.equal(channel,'module.rp-frame');deliver=listener;},
+  emit:(channel,{handlerName,args,recipient})=>{assert.equal(channel,'module.rp-frame');outbound.push(Array.isArray(recipient) ? [handlerName,recipient,...args] : [handlerName,...args]);}
+};
 // main.mjs listens on the window (globalThis) for push-to-talk mouse buttons, blur and keyup.
 const win = new EventTarget();
 globalThis.addEventListener = win.addEventListener.bind(win);
@@ -42,22 +44,23 @@ runtime.registerSocket();
 game.ready=true;
 await runtime.initialize();
 globalThis.setInterval=nativeInterval;
-const context = id => ({socketdata:{userId:id}});
+/** A message arriving from another client; Foundry's server supplies the sender. */
+const receive = (handlerName, from, ...args) => deliver({type:0,handlerName,args,recipient:2}, from);
 const session = () => outbound.findLast(args=>args[0]==='state')[1].session;
 
 test('runtime transport authenticates sender; claimed user ID cannot hijack queue', async () => {
-  await handlers.get('command').call(context('a'),{type:'join',userId:'b'},session());
+  await receive('command','a',{type:'join',userId:'b'},session());
   assert.deepEqual(game.storyframe.rpFrame.getState().participants,['a']);
-  await handlers.get('command').call(context('a'),{type:'start'},session());
+  await receive('command','a',{type:'start'},session());
   assert.equal(game.storyframe.rpFrame.getState().active,false);
-  await handlers.get('command').call(context('unknown'),{type:'end'},session());
+  await receive('command','unknown',{type:'end'},session());
   assert.deepEqual(game.storyframe.rpFrame.getState().participants,['a']);
 });
 
 test('closing GM session cannot process commands intended for replacement', async () => {
-  await handlers.get('command').call(context('b'),{type:'join'},session()-1);
+  await receive('command','b',{type:'join'},session()-1);
   assert.deepEqual(game.storyframe.rpFrame.getState().participants,['a']);
-  await handlers.get('command').call(context('b'),{type:'join'},session());
+  await receive('command','b',{type:'join'},session());
   assert.deepEqual(game.storyframe.rpFrame.getState().participants,['a','b']);
 });
 
@@ -65,7 +68,7 @@ test('GM approval broadcasts active scene atomically; ping returns same durable 
   await runtime.command('start');
   assert.equal(saved.active,true);
   assert.equal(saved.speaker,'a');
-  await handlers.get('ping').call(context('b'),27);
+  await receive('ping','b',27);
   const reply=outbound.findLast(args=>args[0]==='pong');
   assert.deepEqual(reply.slice(0,3),['pong',['b'],27]);
   assert.deepEqual(reply[3].state,saved);
@@ -95,9 +98,9 @@ test('inactive GM ignores mutations and heartbeat requests', async () => {
   authority='other';
   timer();
   const before=structuredClone(saved);
-  await handlers.get('command').call(context('gm'),{type:'end'},session());
+  await receive('command','gm',{type:'end'},session());
   const length=outbound.length;
-  await handlers.get('ping').call(context('a'),1);
+  await receive('ping','a',1);
   assert.equal(outbound.length,length);
   assert.deepEqual(saved,before);
   authority='gm';
@@ -115,11 +118,11 @@ test('Foundry native button activation dispatches once; deactivation does nothin
   assert.equal(game.storyframe.rpFrame.getState().active,false);
 });
 
-test('manifest requires only socketlib and recommends StoryFrame; no legacy imports', async () => {
+test('manifest requires no other module and recommends StoryFrame; no legacy imports', async () => {
   const manifest=JSON.parse(await readFile(new URL('../module.json',import.meta.url),'utf8'));
   assert.equal(manifest.id,'rp-frame');
   assert.equal(manifest.title,'RP Frame');
-  assert.deepEqual(manifest.relationships.requires.map(item=>item.id),['socketlib']);
+  assert.equal(manifest.relationships.requires,undefined);
   assert.deepEqual(manifest.relationships.recommends.map(item=>item.id),['storyframe']);
   const source=await readFile(new URL('../main.mjs',import.meta.url),'utf8');
   assert.doesNotMatch(source,/from\s+['"][^'"]*raise-my-hand/);
@@ -205,17 +208,17 @@ test('old voice window files are gone', async () => {
 test('voice socket from another user renders glow', () => {
   cameras = [camera('player'), camera('a')];
   values.set('voiceGlow',true);
-  handlers.get('voice').call(context('player'),{talking:true,mic:'ok'});
+  receive('voice','player',{talking:true,mic:'ok'});
   assert.deepEqual(glowing(),['player']);
-  handlers.get('voice').call(context('player'),{talking:false,mic:'ok'});
+  receive('voice','player',{talking:false,mic:'ok'});
   assert.deepEqual(glowing(),[]);
 });
 
 test('world switch off clears all glows', () => {
   cameras = [camera('player'), camera('a')];
   values.set('voiceGlow',true);
-  handlers.get('voice').call(context('player'),{talking:true,mic:'ok'});
-  handlers.get('voice').call(context('a'),{talking:true,mic:'ok'});
+  receive('voice','player',{talking:true,mic:'ok'});
+  receive('voice','a',{talking:true,mic:'ok'});
   assert.deepEqual(glowing(),['player','a']);
   values.set('voiceGlow',false);
   fire('renderPlayers');
@@ -225,7 +228,7 @@ test('world switch off clears all glows', () => {
 test('disconnected talker stops glowing', () => {
   cameras = [camera('player')];
   values.set('voiceGlow',true);
-  handlers.get('voice').call(context('player'),{talking:true,mic:'ok'});
+  receive('voice','player',{talking:true,mic:'ok'});
   fire('renderPlayers');
   assert.deepEqual(glowing(),['player']);
   fire('userConnected',users.get('player'),false);
@@ -236,14 +239,13 @@ test('disconnected talker stops glowing', () => {
 
 test('initialize asks others to re-announce; voiceHello announces mic status when enabled', () => {
   assert.ok(outbound.some(args=>args[0]==='voiceHello' && args.length===1));
-  assert.equal(typeof handlers.get('voiceHello'),'function');
   const voices = () => outbound.filter(args=>args[0]==='voice').length;
   let before = voices();
-  handlers.get('voiceHello').call(context('other'));
+  receive('voiceHello','other');
   assert.equal(voices(),before);
   values.set('voiceGlow',true);
   before = voices();
-  handlers.get('voiceHello').call(context('other'));
+  receive('voiceHello','other');
   assert.equal(voices(),before+1);
   assert.deepEqual(outbound.at(-1)[1],{talking:false,mic:'off'});
   values.delete('voiceGlow');
@@ -272,7 +274,7 @@ test('parts are independent: token glow uses the token color, camera var the cam
   globalThis.canvas = { tokens:{ placeables:[tok] } };
   users.get('player').character = {id:'char'};
   values.set('voiceGlow',true);
-  handlers.get('voice').call(context('player'),{talking:true,mic:'ok'});
+  receive('voice','player',{talking:true,mic:'ok'});
   assert.ok(lines.length > 0);
   const appearance = {token:{color:'#ff0000'},camera:{color:'#0000ff'}};
   values.set('voiceAppearance',appearance);
@@ -280,7 +282,7 @@ test('parts are independent: token glow uses the token color, camera var the cam
   assert.ok(lines.length > 0);
   assert.ok(lines.every(args=>args[1]===0xff0000));
   assert.match(cssVars.get('--rp-frame-voice-shadow'),/rgb\(0 0 255 /);
-  handlers.get('voice').call(context('player'),{talking:false,mic:'ok'});
+  receive('voice','player',{talking:false,mic:'ok'});
   values.delete('voiceAppearance');
   settings.get('voiceAppearance').onChange(settings.get('voiceAppearance').default);
   values.delete('voiceGlow');
@@ -305,14 +307,14 @@ test('token and camera glow can each be turned off independently', () => {
   cameras = [camera('player')];
   values.set('voiceGlow',true);
   values.set('voiceShowCamera',false);
-  handlers.get('voice').call(context('player'),{talking:true,mic:'ok'});
+  receive('voice','player',{talking:true,mic:'ok'});
   assert.deepEqual(glowing(),[],'camera glow off');
   assert.equal(rings.length,1,'token glow still on');
   values.set('voiceShowCamera',true);
   values.set('voiceShowToken',false);
   settings.get('voiceShowToken').onChange(false);
   assert.deepEqual(glowing(),['player'],'camera glow back on');
-  handlers.get('voice').call(context('player'),{talking:false,mic:'ok'});
+  receive('voice','player',{talking:false,mic:'ok'});
   for (const key of ['voiceGlow','voiceShowCamera','voiceShowToken']) values.delete(key);
   delete users.get('player').character;
   delete globalThis.canvas;
@@ -437,20 +439,20 @@ test('push-to-talk: holding the bound key while loud sends talking, releasing (o
 
 test('poll commands authenticate the sender, persist, publish and open the poll window', async () => {
   rendered.length = 0;
-  await handlers.get('pollCommand').call(context('a'),{type:'ask',question:'Camp?',options:['Cave','Inn']},session());
+  await receive('pollCommand','a',{type:'ask',question:'Camp?',options:['Cave','Inn']},session());
   const polls = () => game.modules.get('rp-frame').api.getPolls();
   const [poll] = polls();
   assert.equal(poll.askerId,'a');
   assert.deepEqual(values.get('poll').polls,[poll]);
   assert.deepEqual(outbound.findLast(args=>args[0]==='state')[1].poll.polls,[poll]);
   assert.equal(rendered[0],'PollApp');
-  await handlers.get('pollCommand').call(context('b'),{type:'ask',question:'Second?'},session());
+  await receive('pollCommand','b',{type:'ask',question:'Second?'},session());
   assert.equal(polls().length,2);
-  await handlers.get('pollCommand').call(context('b'),{type:'close',pollId:poll.id},session());
+  await receive('pollCommand','b',{type:'close',pollId:poll.id},session());
   assert.equal(polls()[0].open,true);
-  await handlers.get('pollCommand').call(context('b'),{type:'answer',pollId:poll.id,value:1},session()-1);
+  await receive('pollCommand','b',{type:'answer',pollId:poll.id,value:1},session()-1);
   assert.deepEqual(polls()[0].answers,{});
-  await handlers.get('pollCommand').call(context('b'),{type:'answer',pollId:poll.id,value:1},session());
+  await receive('pollCommand','b',{type:'answer',pollId:poll.id,value:1},session());
   assert.deepEqual(polls()[0].answers,{b:1});
   await runtime.pollCommand('clear',{pollId:poll.id});
   assert.deepEqual(polls().map(other=>other.question),['Second?']);
@@ -460,7 +462,7 @@ test('voice heartbeat arriving before game.users exists (client still loading) i
   const loaded = game.users;
   try {
     game.users = undefined;
-    assert.doesNotThrow(() => handlers.get('voice').call(context('a'), { talking: true, mic: 'ok' }));
+    assert.doesNotThrow(() => receive('voice','a', { talking: true, mic: 'ok' }));
   } finally {
     game.users = loaded;
   }

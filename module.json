@@ -27,12 +27,6 @@
   "changelog": "https://github.com/roi007leaf/rp-frame/blob/main/CHANGELOG.md",
   "license": "LICENSE",
   "relationships": {
-    "requires": [
-      {
-        "id": "socketlib",
-        "type": "module"
-      }
-    ],
     "recommends": [
       {
         "id": "storyframe",

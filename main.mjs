@@ -17,6 +17,7 @@ import { POLL_RULES } from './scripts/poll-state.mjs';
 import { TimeMarks, formatMinutes, overtime } from './scripts/time-marks.mjs';
 import { SceneRequests } from './scripts/scene-requests.mjs';
 import { pollApp } from './scripts/poll-app.mjs';
+import { ModuleSocket } from './scripts/module-socket.mjs';
 
 export const MODULE_ID = 'rp-frame';
 let socket, controller, polls, connection, view, spotlight, highlight, pollTimer, voice, voiceGlow, appearances = normalizeAppearances();
@@ -230,12 +231,12 @@ export function registerKeybindings() {
 
 export function registerSocket() {
   if (socket) return;
-  socket = socketlib.registerModule(MODULE_ID);
+  socket = new ModuleSocket(MODULE_ID, { io: game.socket, user: () => game.user });
   socket.register('command', async function(command, expectedSession) {
     if (!isAuthority() || !controller?.ready || expectedSession !== session) return;
     const actor = game.users.get(sender(this));
     if (actor) {
-      // socketlib commands do not await handlers; contain rejected writes here.
+      // Nothing awaits a socket handler; contain rejected writes here.
       try { await controller.enqueue(command, { id: actor.id, isGM: actor.isGM }); }
       catch (error) { report(error); }
     }
@@ -266,8 +267,8 @@ export function registerSocket() {
   socket.register('pong', function(nonce, data) {
     if (connection?.accept(sender(this), data, game.users.activeGM?.id, nonce)) accept(data);
   });
-  // Only {talking, mic} ever arrives here; socketlib authenticates the sender, not the payload.
-  // Handlers exist from socketlib.ready, before game.users does: other players' heartbeats can arrive while this client loads.
+  // Only {talking, mic} ever arrives here; Foundry's server names the sender, not the payload.
+  // Handlers exist from init, before game.users does: other players' heartbeats can arrive while this client loads.
   socket.register('voice', function(payload) {
     const from = sender(this);
     if (from && game.users?.get(from) && roster.update(from, payload, Date.now())) renderVoice();
@@ -433,8 +434,7 @@ export function tokenControls(controls) {
   }
 }
 
-Hooks.once('init', () => { registerSettings(); registerKeybindings(); });
-Hooks.once('socketlib.ready', registerSocket);
+Hooks.once('init', () => { registerSettings(); registerKeybindings(); registerSocket(); });
 Hooks.once('ready', initialize);
 Hooks.on('getSceneControlButtons', tokenControls);
 for (const hook of ['renderPlayers', 'renderCameraViews', 'renderCameraPopout', 'canvasReady']) Hooks.on(hook, refresh);

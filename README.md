@@ -8,11 +8,11 @@
 [![Patreon](https://c5.patreon.com/external/logo/become_a_patron_button.png)](https://www.patreon.com/roileaf)
 
 
-Shared roleplay scenes with optional StoryFrame integration. Requires socketlib; Foundry VTT 13–14.
+Shared roleplay scenes with optional StoryFrame integration. Foundry VTT 13–14.
 
 ## Use
 
-Enable **RP Frame** and **socketlib** in Manage Modules. StoryFrame is optional. Disable Raise My Hand's RP queue (or that module) to avoid overlapping controls and banners. RP Frame has its own settings and socket namespace; it does not change either existing module.
+Enable **RP Frame** in Manage Modules. StoryFrame is optional. Disable Raise My Hand's RP queue (or that module) to avoid overlapping controls and banners. RP Frame has its own settings and socket namespace; it does not change either existing module.
 
 - Players click **RP Frame — join scene** to request a scene. The GM clicks **start scene** to approve the queue and give the first participant the spotlight.
 - During a scene, players join/leave, flag an urgent request, ask to **hold on** (don't change the subject yet), finish speaking, or delay their turn. Urgent moves you to the front of the queue; hold on keeps your place and turns your queue chip and badge blue so the table knows not to move on. A player is urgent or holding, not both, and either flag clears when they get the spotlight. Finishing moves the speaker to the back and advances the next participant, urgent first. Finishing as the last participant ends the scene.
