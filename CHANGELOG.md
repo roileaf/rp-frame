@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2
+
+- **socketlib is no longer needed.** RP Frame now uses Foundry's own sockets, so there is one less module to install. Keep socketlib on until everyone has reloaded after updating; then you can turn it off if nothing else uses it.
+
 ## 1.2.1
 
 - **Preview** button next to **RP Frame: scene time limit (GM warning)** in Configure Settings: shows the red border for 5 seconds so the GM can see what it looks like.
